@@ -38,17 +38,22 @@ internal static class SampleDataFactory
       CompanyLegalFormType.JointStockCompany
    ];
 
-   private static readonly ParticipantRoleType[] OwnerRoles =
+   private static readonly (ParticipantRoleType Role, decimal Share)[][] OwnershipStructures =
    [
-      ParticipantRoleType.Owner,
-      ParticipantRoleType.CoOwner,
-      ParticipantRoleType.MajorityPartner,
-      ParticipantRoleType.MinorityPartner,
-      ParticipantRoleType.StrategicPartner
+      [(ParticipantRoleType.Owner, 80m), (ParticipantRoleType.StrategicPartner, 20m)],
+      [(ParticipantRoleType.CoOwner, 50m), (ParticipantRoleType.CoOwner, 50m)],
+      [(ParticipantRoleType.MajorityPartner, 70m), (ParticipantRoleType.MinorityPartner, 30m)],
+      [(ParticipantRoleType.MajorityPartner, 60m), (ParticipantRoleType.StrategicPartner, 40m)],
+      [(ParticipantRoleType.Owner, 60m), (ParticipantRoleType.CoOwner, 40m)]
    ];
 
-   private static readonly string[] FirstNames = ["Jan", "Anna", "Piotr", "Maria", "Krzysztof", "Agnieszka", "Tomasz", "Katarzyna"];
-   private static readonly string[] LastNames = ["Nowak", "Kowalska", "Wiśniewski", "Wójcik", "Kamińska", "Lewandowski", "Zielińska", "Szymański"];
+   private static readonly string[] MaleFirstNames = ["Jan", "Piotr", "Krzysztof", "Tomasz"];
+   private static readonly string[] FemaleFirstNames = ["Anna", "Maria", "Agnieszka", "Katarzyna"];
+   private static readonly string[] MaleLastNames = ["Nowak", "Kowalski", "Wiśniewski", "Wójcik", "Kamiński", "Lewandowski", "Zieliński", "Szymański"];
+   private static readonly string[] FemaleLastNames = ["Nowak", "Kowalska", "Wiśniewska", "Wójcik", "Kamińska", "Lewandowska", "Zielińska", "Szymańska"];
+   private static readonly int[] PeselWeights = [1, 3, 7, 9, 1, 3, 7, 9, 1, 3];
+   private static readonly int[] NipWeights = [6, 5, 7, 2, 3, 4, 5, 6, 7];
+   private static readonly int[] RegonWeights = [8, 9, 2, 3, 4, 5, 6, 7];
    private static readonly string[] Streets = ["Długa", "Krótka", "Słoneczna", "Leśna", "Polna", "Szkolna", "Lipowa", "Ogrodowa"];
    private static readonly string[] Cities = ["Warszawa", "Kraków", "Wrocław", "Poznań", "Gdańsk", "Łódź", "Katowice", "Lublin"];
 
@@ -69,8 +74,8 @@ internal static class SampleDataFactory
             ModifiedBySid = "SYSTEM",
             Name = $"VipCredo Firma {i + 1}",
             LegalForm = LegalForms[i % LegalForms.Length],
-            Nip = $"52{i:00000000}",
-            Regon = $"14{i:0000000}",
+            Nip = GenerateNip(i),
+            Regon = GenerateRegon(i),
             BusinessStartDate = new DateOnly(2010 + (i % 10), (i % 12) + 1, ((i * 2) % 28) + 1),
             PkdCode = $"62.{(i % 4) + 1:D2}Z"
          };
@@ -83,10 +88,12 @@ internal static class SampleDataFactory
          var guarantorOne = CreatePerson(i * 4 + 2);
          var guarantorTwo = CreatePerson(i * 4 + 3);
 
-         company.Participants.Add(CreateParticipant(company, ownerOne, OwnerRoles[i % OwnerRoles.Length], false, i, 0));
-         company.Participants.Add(CreateParticipant(company, ownerTwo, OwnerRoles[(i + 1) % OwnerRoles.Length], false, i, 1));
-         company.Participants.Add(CreateParticipant(company, guarantorOne, ParticipantRoleType.Guarantor, true, i, 2));
-         company.Participants.Add(CreateParticipant(company, guarantorTwo, ParticipantRoleType.Guarantor, true, i, 3));
+         var ownership = OwnershipStructures[i % OwnershipStructures.Length];
+
+         company.Participants.Add(CreateParticipant(company, ownerOne, ownership[0].Role, ownership[0].Share, i, 0));
+         company.Participants.Add(CreateParticipant(company, ownerTwo, ownership[1].Role, ownership[1].Share, i, 1));
+         company.Participants.Add(CreateParticipant(company, guarantorOne, ParticipantRoleType.Guarantor, 0m, i, 2));
+         company.Participants.Add(CreateParticipant(company, guarantorTwo, ParticipantRoleType.Guarantor, 0m, i, 3));
 
          company.FinancialData = CreateFinancialData(company, i, now);
 
@@ -123,6 +130,12 @@ internal static class SampleDataFactory
    private static Person CreatePerson(int seed)
    {
       var now = DateTimeOffset.UtcNow;
+      var gender = seed % 2 == 0 ? GenderType.Male : GenderType.Female;
+      var firstNames = gender == GenderType.Male ? MaleFirstNames : FemaleFirstNames;
+      var lastNames = gender == GenderType.Male ? MaleLastNames : FemaleLastNames;
+      // Full names stay unique for the first 32 persons of each gender.
+      var nameIndex = seed / 2;
+      var birthDate = new DateOnly(1975 + (seed % 25), ((seed + 3) % 12) + 1, ((seed + 10) % 28) + 1);
       var person = new Person
       {
          Id = Guid.NewGuid(),
@@ -130,11 +143,11 @@ internal static class SampleDataFactory
          ModifiedAt = now,
          CreatedBySid = "SYSTEM",
          ModifiedBySid = "SYSTEM",
-         FirstName = FirstNames[seed % FirstNames.Length],
-         LastName = LastNames[(seed + 2) % LastNames.Length],
-         BirthDate = new DateOnly(1975 + (seed % 25), ((seed + 3) % 12) + 1, ((seed + 10) % 28) + 1),
-         Gender = seed % 2 == 0 ? GenderType.Male : GenderType.Female,
-         PeselNumber = GeneratePesel(seed),
+         FirstName = firstNames[nameIndex % firstNames.Length],
+         LastName = lastNames[(nameIndex + (nameIndex / firstNames.Length)) % lastNames.Length],
+         BirthDate = birthDate,
+         Gender = gender,
+         PeselNumber = GeneratePesel(seed, birthDate, gender),
          IdentityCardNumber = $"ABC{seed + 100000}",
          EmailAddress = $"osoba{seed + 1}@vipcredo.local",
          PhoneNumber = $"+48500{(seed + 100000):000000}"
@@ -174,7 +187,7 @@ internal static class SampleDataFactory
       Company company,
       Person person,
       ParticipantRoleType role,
-      bool isGuarantor,
+      decimal ownershipPercentage,
       int companyIndex,
       int participantIndex)
    {
@@ -191,7 +204,7 @@ internal static class SampleDataFactory
          Company = company,
          PersonId = person.Id,
          Person = person,
-         OwnershipPercentage = isGuarantor ? 0m : 50m,
+         OwnershipPercentage = ownershipPercentage,
          RoleExperienceYears = 2 + ((companyIndex + participantIndex) % 20),
          FromDate = new DateOnly(2012 + (companyIndex % 10), ((participantIndex + 1) % 12) + 1, ((companyIndex + 5) % 28) + 1),
          ToDate = null
@@ -220,9 +233,39 @@ internal static class SampleDataFactory
       };
    }
 
-   private static string GeneratePesel(int seed)
+   private static string GeneratePesel(int seed, DateOnly birthDate, GenderType gender)
    {
-      var value = (90000000000L + seed).ToString();
-      return value.Length >= 11 ? value[..11] : value.PadLeft(11, '0');
+      var month = birthDate.Year >= 2000 ? birthDate.Month + 20 : birthDate.Month;
+      var genderDigit = ((seed % 5) * 2) + (gender == GenderType.Male ? 1 : 0);
+      var digits = $"{birthDate.Year % 100:00}{month:00}{birthDate.Day:00}{seed % 1000:000}{genderDigit}";
+      var checkDigit = (10 - (WeightedSum(digits, PeselWeights) % 10)) % 10;
+
+      return $"{digits}{checkDigit}";
+   }
+
+   private static string GenerateNip(int index)
+   {
+      var number = 521_000_000 + (index * 10);
+
+      // A remainder of 10 has no check digit, so such a number cannot be a NIP.
+      while (WeightedSum($"{number}", NipWeights) % 11 == 10)
+      {
+         number++;
+      }
+
+      return $"{number}{WeightedSum($"{number}", NipWeights) % 11}";
+   }
+
+   private static string GenerateRegon(int index)
+   {
+      var digits = $"14{index:000000}";
+      var checkDigit = WeightedSum(digits, RegonWeights) % 11 % 10;
+
+      return $"{digits}{checkDigit}";
+   }
+
+   private static int WeightedSum(string digits, int[] weights)
+   {
+      return weights.Select((weight, i) => weight * (digits[i] - '0')).Sum();
    }
 }
