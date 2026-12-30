@@ -1,4 +1,6 @@
+using Microsoft.EntityFrameworkCore;
 using VipCredoMetric.Application.Interfaces;
+using VipCredoMetric.Infrastructure.Persistence;
 using VipCredoMetric.Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<ISampleDataStore, InMemorySampleDataStore>();
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Brak connection stringa 'DefaultConnection'.");
+builder.Services.AddDbContext<VipCredoMetricDbContext>(options => options.UseSqlServer(connectionString));
 
 var app = builder.Build();
 
