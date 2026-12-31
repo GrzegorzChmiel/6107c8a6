@@ -16,7 +16,7 @@ public class AddressFormViewModel
    [Display(Name = "Numer domu")]
    public string HouseNumber { get; set; } = string.Empty;
    [Display(Name = "Numer mieszkania")]
-   public string ApartmentNumber { get; set; } = string.Empty;
+   public string? ApartmentNumber { get; set; }
    [Display(Name = "Adres główny")]
    public bool IsPrimary { get; set; }
 }

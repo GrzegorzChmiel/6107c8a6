@@ -12,7 +12,7 @@ public class PersonFormViewModel
    [Display(Name = "Data urodzenia")]
    public DateOnly BirthDate { get; set; }
    [Display(Name = "Numer PESEL")]
-   public string PeselNumber { get; set; } = string.Empty;
+   public string? PeselNumber { get; set; }
    [Display(Name = "Numer dowodu osobistego")]
    public string IdentityCardNumber { get; set; } = string.Empty;
    [Display(Name = "Adresy")]

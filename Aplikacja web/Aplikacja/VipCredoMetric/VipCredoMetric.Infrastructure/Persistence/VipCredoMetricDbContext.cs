@@ -13,4 +13,10 @@ public class VipCredoMetricDbContext(DbContextOptions<VipCredoMetricDbContext> o
    public DbSet<Participant> Participants => Set<Participant>();
    public DbSet<Address> Addresses => Set<Address>();
    public DbSet<FinancialData> FinancialData => Set<FinancialData>();
+
+   protected override void OnModelCreating(ModelBuilder builder)
+   {
+      base.OnModelCreating(builder);
+      builder.ApplyConfigurationsFromAssembly(typeof(VipCredoMetricDbContext).Assembly);
+   }
 }
